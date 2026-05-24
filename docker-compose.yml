@@ -1,0 +1,42 @@
+services:
+  nats:
+    image: nats:2.10-alpine
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    command: ["--jetstream", "-m", "8222"]
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - NATS_URL=nats://nats:4222
+      - NATS_SUBJECT=search.queries
+      - HTTP_PORT=8080
+      - WINDOW=5m
+      - BUCKET_SIZE=10s
+      - ANOMALY_THRESHOLD=5.0
+      - STOPLIST_FILE=/data/stoplist.txt
+    volumes:
+      - app-data:/data
+    depends_on:
+      - nats
+    restart: unless-stopped
+
+  load-generator:
+    build:
+      context: .
+      dockerfile: Dockerfile.loadgen
+    environment:
+      - NATS_URL=nats://nats:4222
+      - NATS_SUBJECT=search.queries
+      - RATE=1000
+      - DURATION=60s
+    depends_on:
+      - nats
+    profiles:
+      - loadtest
+
+volumes:
+  app-data:
